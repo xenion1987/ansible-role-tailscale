@@ -1,0 +1,30 @@
+---
+collections:
+  - community.general
+dependencies: []
+galaxy_info:
+  author: "xenion1987"
+  company: "Access-InTech"
+  description: "Install Tailscale and log the node in to a tailnet (Tailscale or Headscale)"
+  license: "MIT"
+  min_ansible_version: "2.19"
+  namespace: "xenion1987"
+  role_name: "tailscale"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - tailscale
+    - headscale
+    - vpn
+    - wireguard
+    - networking

@@ -1,0 +1,15 @@
+---
+- name: INSTALL | Add the Tailscale yum repository
+  ansible.builtin.yum_repository:
+    name: "tailscale-{{ tailscale_release_track }}"
+    description: "Tailscale {{ tailscale_release_track }}"
+    baseurl: "{{ _tailscale_repo_url }}/{{ _tailscale_repo_os }}/{{ ansible_facts['distribution_major_version'] }}/$basearch"
+    gpgkey: "{{ _tailscale_repo_url }}/{{ _tailscale_repo_os }}/{{ ansible_facts['distribution_major_version'] }}/repo.gpg"
+    gpgcheck: true
+    repo_gpgcheck: true
+    enabled: true
+
+- name: INSTALL | Install the tailscale package
+  ansible.builtin.dnf:
+    name: tailscale
+    state: "{{ tailscale_package_state }}"

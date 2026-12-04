@@ -1,0 +1,9 @@
+---
+is_molecule: true
+
+# The test container has no tailnet to join and no pre-auth key, so the role
+# installs and starts tailscaled but does not log in.
+tailscale_up: false
+# Containers may lack /dev/net/tun.
+tailscale_daemon_flags: "--tun=userspace-networking"
+tailscale_port: 41642

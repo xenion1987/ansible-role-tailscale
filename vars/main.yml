@@ -1,0 +1,40 @@
+---
+# Internal variables - not meant to be overridden.
+
+_tailscale_supported_os_families:
+  - Debian
+  - RedHat
+
+_tailscale_repo_url: "https://pkgs.tailscale.com/{{ tailscale_release_track }}"
+
+# Path segment of the package repository: debian | ubuntu | rhel
+_tailscale_repo_os: >-
+  {{ 'ubuntu' if ansible_facts['distribution'] == 'Ubuntu'
+     else 'debian' if ansible_facts['os_family'] == 'Debian'
+     else 'rhel' }}
+
+# Same location the official installer and the tailscale-archive-keyring
+# package use, so hosts installed by hand converge without a second repo entry.
+_tailscale_apt_keyring: "/usr/share/keyrings/tailscale-archive-keyring.gpg"
+
+_tailscale_daemon_defaults_file: "/etc/default/tailscaled"
+
+# Routes tailscale adds to AdvertiseRoutes when the node is an exit node.
+_tailscale_exit_node_routes:
+  - "0.0.0.0/0"
+  - "::/0"
+
+_tailscale_desired_routes: >-
+  {{ (tailscale_advertise_routes
+      + (_tailscale_exit_node_routes if tailscale_advertise_exit_node else []))
+     | unique | sort }}
+
+# Flags shared by `tailscale up` and `tailscale set`.
+_tailscale_common_args:
+  - "--hostname={{ tailscale_hostname }}"
+  - "--accept-dns={{ tailscale_accept_dns | bool | lower }}"
+  - "--accept-routes={{ tailscale_accept_routes | bool | lower }}"
+  - "--ssh={{ tailscale_ssh | bool | lower }}"
+  - "--shields-up={{ tailscale_shields_up | bool | lower }}"
+  - "--advertise-routes={{ tailscale_advertise_routes | join(',') }}"
+  - "--advertise-exit-node={{ tailscale_advertise_exit_node | bool | lower }}"

@@ -1,0 +1,91 @@
+---
+- name: LOGIN | Read the node state
+  ansible.builtin.command:
+    argv: [tailscale, status, --json, --peers=false]
+  register: _tailscale_status
+  changed_when: false
+  # `tailscale status` exits non-zero while logged out but still prints JSON.
+  failed_when: _tailscale_status.stdout | length == 0
+
+- name: LOGIN | Evaluate the node state
+  ansible.builtin.set_fact:
+    _tailscale_backend_state: "{{ (_tailscale_status.stdout | from_json)['BackendState'] }}"
+
+- name: LOGIN | Decide whether tailscale up is needed
+  ansible.builtin.set_fact:
+    _tailscale_needs_login: "{{ _tailscale_backend_state in ['NeedsLogin', 'NoState'] or tailscale_force_reauth | bool }}"
+    _tailscale_needs_up: "{{ _tailscale_backend_state != 'Running' or tailscale_force_reauth | bool }}"
+
+- name: LOGIN | Require an auth key for the first login
+  ansible.builtin.assert:
+    that:
+      - tailscale_authkey | length > 0
+    fail_msg: >-
+      {{ inventory_hostname }} is not logged in to the tailnet (state
+      {{ _tailscale_backend_state }}). Set tailscale_authkey to a pre-auth key.
+    quiet: true
+  when: _tailscale_needs_login | bool
+
+- name: LOGIN | Run tailscale up
+  ansible.builtin.command:
+    argv: >-
+      {{ ['tailscale', 'up']
+         + (['--auth-key=' ~ tailscale_authkey] if _tailscale_needs_login | bool else [])
+         + (['--login-server=' ~ tailscale_login_server] if tailscale_login_server | length > 0 else [])
+         + (['--advertise-tags=' ~ (tailscale_advertise_tags | join(','))] if tailscale_advertise_tags | length > 0 else [])
+         + (['--force-reauth'] if tailscale_force_reauth | bool else [])
+         + _tailscale_common_args
+         + ['--timeout=' ~ tailscale_up_timeout]
+         + tailscale_up_extra_args }}
+  register: _tailscale_up
+  changed_when: true
+  failed_when: false
+  # The command line carries the auth key.
+  no_log: true
+  when: _tailscale_needs_up | bool
+
+- name: LOGIN | Report a failed tailscale up
+  ansible.builtin.fail:
+    msg: >-
+      tailscale up failed (rc={{ _tailscale_up.rc }}):
+      {{ _tailscale_up.stderr if tailscale_authkey | length == 0
+         else _tailscale_up.stderr | replace(tailscale_authkey, '***') }}
+  when:
+    - _tailscale_needs_up | bool
+    - _tailscale_up.rc != 0
+
+- name: LOGIN | Read the current preferences
+  ansible.builtin.command:
+    argv: [tailscale, debug, prefs]
+  register: _tailscale_prefs_raw
+  changed_when: false
+  when: not _tailscale_needs_up | bool
+
+- name: LOGIN | Align preferences with tailscale set
+  when: not _tailscale_needs_up | bool
+  vars:
+    _prefs: "{{ _tailscale_prefs_raw.stdout | from_json }}"
+    _drift: >-
+      {{ (_prefs['CorpDNS'] | bool) != (tailscale_accept_dns | bool)
+         or (_prefs['RouteAll'] | bool) != (tailscale_accept_routes | bool)
+         or (_prefs['RunSSH'] | default(false) | bool) != (tailscale_ssh | bool)
+         or (_prefs['ShieldsUp'] | default(false) | bool) != (tailscale_shields_up | bool)
+         or (_prefs['Hostname'] | default('', true)) != tailscale_hostname
+         or ((_prefs['AdvertiseRoutes'] | default([], true)) | unique | sort) != _tailscale_desired_routes }}
+  block:
+    - name: LOGIN | Warn about settings that need a new login
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: login server or tags differ from the inventory
+          ({{ _prefs['ControlURL'] }} / {{ _prefs['AdvertiseTags'] | default([], true) | join(',') }}).
+          Run once with -e tailscale_force_reauth=true and a fresh tailscale_authkey to apply them.
+      when: >-
+        (tailscale_login_server | length > 0 and _prefs['ControlURL'] != tailscale_login_server)
+        or (tailscale_advertise_tags | length > 0
+            and (_prefs['AdvertiseTags'] | default([], true) | sort) != (tailscale_advertise_tags | sort))
+
+    - name: LOGIN | Run tailscale set
+      ansible.builtin.command:
+        argv: "{{ ['tailscale', 'set'] + _tailscale_common_args }}"
+      changed_when: true
+      when: _drift | bool
