@@ -1,0 +1,26 @@
+---
+- name: CONFIGURE | Set tailscaled port and flags
+  ansible.builtin.lineinfile:
+    path: "{{ _tailscale_daemon_defaults_file }}"
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { key: PORT, value: "{{ tailscale_port }}" }
+    - { key: FLAGS, value: "{{ tailscale_daemon_flags }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart tailscaled
+
+- name: CONFIGURE | Enable and start tailscaled
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started
+
+# A changed port or flag must be live before `tailscale up` talks to the daemon.
+- name: CONFIGURE | Apply pending tailscaled restarts
+  ansible.builtin.meta: flush_handlers

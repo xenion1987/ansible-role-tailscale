@@ -1,0 +1,43 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+
+  tasks:
+    - name: FACT | Read installed packages
+      ansible.builtin.package_facts:
+
+    - name: FACT | Read service states
+      ansible.builtin.service_facts:
+
+    - name: ASSERT | tailscale is installed and tailscaled runs
+      ansible.builtin.assert:
+        that:
+          - "'tailscale' in ansible_facts.packages"
+          - ansible_facts.services['tailscaled.service'].state == 'running'
+          - ansible_facts.services['tailscaled.service'].status == 'enabled'
+        fail_msg: "tailscale package or tailscaled service missing"
+
+    - name: FACT | Read /etc/default/tailscaled
+      ansible.builtin.slurp:
+        src: /etc/default/tailscaled
+      register: _defaults
+
+    - name: ASSERT | Port and flags were rendered
+      ansible.builtin.assert:
+        that:
+          - (_defaults.content | b64decode) is search('(?m)^PORT="41642"$')
+          - (_defaults.content | b64decode) is search('(?m)^FLAGS="--tun=userspace-networking"$')
+
+    - name: FACT | Ask tailscaled for its state
+      ansible.builtin.command:
+        argv: [tailscale, status, --json, --peers=false]
+      register: _status
+      changed_when: false
+      failed_when: _status.stdout | length == 0
+
+    - name: ASSERT | Daemon answers and waits for a login
+      ansible.builtin.assert:
+        that:
+          - (_status.stdout | from_json)['BackendState'] in ['NeedsLogin', 'NoState', 'Stopped']
+        success_msg: "tailscaled is up, state {{ (_status.stdout | from_json)['BackendState'] }}"

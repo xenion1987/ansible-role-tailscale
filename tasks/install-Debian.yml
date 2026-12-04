@@ -1,0 +1,38 @@
+---
+- name: INSTALL | Install repository prerequisites
+  ansible.builtin.apt:
+    name: ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: INSTALL | Add the Tailscale signing key
+  ansible.builtin.get_url:
+    url: "{{ _tailscale_repo_url }}/{{ _tailscale_repo_os }}/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+    dest: "{{ _tailscale_apt_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+    # The tailscale-archive-keyring package keeps this file current afterwards.
+    force: false
+
+# Written as a plain file instead of apt_repository: that module insists on
+# gpg/apt-key even with signed-by, and Debian 13 ships neither by default.
+# Same content as the official instructions, so hand-installed hosts stay unchanged.
+- name: INSTALL | Add the Tailscale apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    content: |
+      # Tailscale packages for {{ _tailscale_repo_os }} {{ ansible_facts['distribution_release'] }}
+      deb [signed-by={{ _tailscale_apt_keyring }}] {{ _tailscale_repo_url }}/{{ _tailscale_repo_os }} {{ ansible_facts['distribution_release'] }} main
+    owner: root
+    group: root
+    mode: "0644"
+  register: _tailscale_apt_repo
+
+- name: INSTALL | Install the tailscale package
+  ansible.builtin.apt:
+    name: tailscale
+    state: "{{ tailscale_package_state }}"
+    update_cache: "{{ _tailscale_apt_repo is changed or tailscale_package_state == 'latest' }}"
+    cache_valid_time: "{{ 0 if _tailscale_apt_repo is changed else 3600 }}"

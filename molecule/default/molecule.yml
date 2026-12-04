@@ -1,0 +1,28 @@
+---
+dependency:
+  name: galaxy
+driver:
+  name: podman
+platforms:
+  - name: instance
+    image: "docker.io/geerlingguy/docker-${MOLECULE_DISTRO:-debian13}-ansible:latest"
+    command: ${MOLECULE_DOCKER_COMMAND:-""}
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    privileged: true
+    pre_build_image: true
+    # Passed to podman verbatim, because the typed platform keys are unusable
+    # here: molecule-plugins 26.7 rejects `cgroupns_mode` outright, and while
+    # its schema declares `tmpfs` an array, the underlying
+    # containers.podman.podman_container module still expects a dict - so the
+    # typed form fails either validation or the module. Raw options give the
+    # container the host cgroup namespace plus a writable /run and /tmp, which
+    # systemd inside the container needs.
+    extra_opts:
+      - "--cgroupns=host"
+      - "--tmpfs=/run:rw"
+      - "--tmpfs=/tmp:rw"
+provisioner:
+  name: ansible
+verifier:
+  name: ansible

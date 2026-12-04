@@ -1,0 +1,23 @@
+---
+- name: ASSERT | Operating system is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in _tailscale_supported_os_families
+    fail_msg: >-
+      {{ ansible_facts['distribution'] }} ({{ ansible_facts['os_family'] }}) is not
+      supported. Supported OS families: {{ _tailscale_supported_os_families | join(', ') }}
+    quiet: true
+
+- name: INSTALL | Install Tailscale
+  ansible.builtin.include_tasks: "install-{{ ansible_facts['os_family'] }}.yml"
+
+- name: CONFIGURE | Configure tailscaled
+  ansible.builtin.include_tasks: daemon.yml
+
+- name: FIREWALL | Configure ufw
+  ansible.builtin.include_tasks: firewall.yml
+  when: tailscale_ufw_allow_port | bool or tailscale_ufw_rules | length > 0
+
+- name: LOGIN | Log in to the tailnet
+  ansible.builtin.include_tasks: login.yml
+  when: tailscale_up | bool

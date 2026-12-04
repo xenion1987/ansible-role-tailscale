@@ -1,0 +1,176 @@
+---
+# Variable documentation for ansible-doctor.
+#
+# Valid @var subtypes: description | type | required | value | example | deprecated
+# There is no ":default:" subtype - the default is read from the value below.
+# Do not use the short form "# @var name: text": it writes to ":value:" and
+# collides with the auto-detected value, which aborts ansible-doctor.
+
+# ---------------------------------------------------------------------------
+# Installation
+# ---------------------------------------------------------------------------
+
+# @var tailscale_release_track:description: >
+# Package track of the official Tailscale repository (`stable` or `unstable`).
+# @var tailscale_release_track:type: str
+# @var tailscale_release_track:required: false
+tailscale_release_track: "stable"
+
+# @var tailscale_package_state:description: >
+# State of the `tailscale` package. `present` installs it once, `latest` keeps
+# it updated on every run.
+# @var tailscale_package_state:type: str
+# @var tailscale_package_state:required: false
+tailscale_package_state: "present"
+
+# ---------------------------------------------------------------------------
+# tailscaled daemon (/etc/default/tailscaled)
+# ---------------------------------------------------------------------------
+
+# @var tailscale_port:description: >
+# UDP port tailscaled listens on (`PORT=` in `/etc/default/tailscaled`). A fixed
+# port that is open in the firewall lets peers behind NAT connect directly
+# instead of through a DERP relay.
+# @var tailscale_port:type: int
+# @var tailscale_port:required: false
+tailscale_port: 41641
+
+# @var tailscale_daemon_flags:description: >
+# Extra flags for tailscaled (`FLAGS=` in `/etc/default/tailscaled`), for
+# example `--tun=userspace-networking` in containers without `/dev/net/tun`.
+# @var tailscale_daemon_flags:type: str
+# @var tailscale_daemon_flags:required: false
+# @var tailscale_daemon_flags:example: >
+# tailscale_daemon_flags: "--tun=userspace-networking"
+tailscale_daemon_flags: ""
+
+# ---------------------------------------------------------------------------
+# Login (tailscale up / tailscale set)
+# ---------------------------------------------------------------------------
+
+# @var tailscale_up:description: >
+# Log the node in to the tailnet. Set to `false` to only install and start
+# tailscaled.
+# @var tailscale_up:type: bool
+# @var tailscale_up:required: false
+tailscale_up: true
+
+# @var tailscale_login_server:description: >
+# Coordination server URL. Leave empty for Tailscale's own control plane; set it
+# to the Headscale URL when using Headscale.
+# @var tailscale_login_server:type: str
+# @var tailscale_login_server:required: false
+# @var tailscale_login_server:example: >
+# tailscale_login_server: "https://headscale.example.com"
+tailscale_login_server: ""
+
+# @var tailscale_authkey:description: >
+# Pre-auth key used for the first login. Only needed while the node is not yet
+# logged in; afterwards it is ignored. Keep it in Ansible Vault. With Headscale
+# create it with `headscale preauthkeys create --tags tag:<name>`, so the tags
+# come from the key.
+# @var tailscale_authkey:type: str
+# @var tailscale_authkey:required: false
+# @var tailscale_authkey:example: >
+# tailscale_authkey: "{{ vault_tailscale_authkey }}"
+tailscale_authkey: ""
+
+# @var tailscale_hostname:description: Node name in the tailnet.
+# @var tailscale_hostname:type: str
+# @var tailscale_hostname:required: false
+tailscale_hostname: "{{ inventory_hostname_short }}"
+
+# @var tailscale_advertise_tags:description: >
+# Tags to request at login (`--advertise-tags`). Leave empty when the tags come
+# from a tagged Headscale pre-auth key. Changing tags on a node that is already
+# logged in needs a new login (see `tailscale_force_reauth`).
+# @var tailscale_advertise_tags:type: list
+# @var tailscale_advertise_tags:required: false
+# @var tailscale_advertise_tags:example: >
+# tailscale_advertise_tags:
+#   - tag:server
+tailscale_advertise_tags: []
+
+# @var tailscale_accept_dns:description: >
+# Let Tailscale manage the node's DNS settings (MagicDNS). Set to `false` on
+# servers whose resolver must stay untouched, such as mail servers.
+# @var tailscale_accept_dns:type: bool
+# @var tailscale_accept_dns:required: false
+tailscale_accept_dns: true
+
+# @var tailscale_accept_routes:description: Accept subnet routes advertised by other nodes.
+# @var tailscale_accept_routes:type: bool
+# @var tailscale_accept_routes:required: false
+tailscale_accept_routes: false
+
+# @var tailscale_ssh:description: Enable Tailscale SSH on this node.
+# @var tailscale_ssh:type: bool
+# @var tailscale_ssh:required: false
+tailscale_ssh: false
+
+# @var tailscale_shields_up:description: Block all incoming connections from the tailnet.
+# @var tailscale_shields_up:type: bool
+# @var tailscale_shields_up:required: false
+tailscale_shields_up: false
+
+# @var tailscale_advertise_routes:description: Subnet routes this node offers to the tailnet.
+# @var tailscale_advertise_routes:type: list
+# @var tailscale_advertise_routes:required: false
+# @var tailscale_advertise_routes:example: >
+# tailscale_advertise_routes:
+#   - 192.168.10.0/24
+tailscale_advertise_routes: []
+
+# @var tailscale_advertise_exit_node:description: Offer this node as an exit node.
+# @var tailscale_advertise_exit_node:type: bool
+# @var tailscale_advertise_exit_node:required: false
+tailscale_advertise_exit_node: false
+
+# @var tailscale_up_extra_args:description: >
+# Additional arguments for the first `tailscale up`, for flags the role does not
+# model.
+# @var tailscale_up_extra_args:type: list
+# @var tailscale_up_extra_args:required: false
+# @var tailscale_up_extra_args:example: >
+# tailscale_up_extra_args:
+#   - "--netfilter-mode=nodivert"
+tailscale_up_extra_args: []
+
+# @var tailscale_up_timeout:description: >
+# How long `tailscale up` waits for the login to finish before it fails.
+# @var tailscale_up_timeout:type: str
+# @var tailscale_up_timeout:required: false
+tailscale_up_timeout: "60s"
+
+# @var tailscale_force_reauth:description: >
+# Log in again even if the node is already logged in, for example to change
+# tags or move to another login server. Needs a fresh `tailscale_authkey`.
+# Use it as a one-off extra var, not in the inventory.
+# @var tailscale_force_reauth:type: bool
+# @var tailscale_force_reauth:required: false
+tailscale_force_reauth: false
+
+# ---------------------------------------------------------------------------
+# Firewall (optional)
+# ---------------------------------------------------------------------------
+
+# @var tailscale_ufw_allow_port:description: >
+# Open `tailscale_port`/udp in ufw. Only applied on hosts where ufw is installed.
+# Needs the `community.general` collection.
+# @var tailscale_ufw_allow_port:type: bool
+# @var tailscale_ufw_allow_port:required: false
+tailscale_ufw_allow_port: false
+
+# @var tailscale_ufw_rules:description: >
+# Additional ufw rules for traffic coming in over `tailscale0`. Each item takes
+# `port`, optional `proto` (default `tcp`), optional `from` (default `any`) and
+# optional `comment`. Applied only on hosts where ufw is installed.
+# @var tailscale_ufw_rules:type: list
+# @var tailscale_ufw_rules:required: false
+# @var tailscale_ufw_rules:example: >
+# tailscale_ufw_rules:
+#   - port: 22
+#     proto: tcp
+#     from: 1.2.3.4
+#     comment: "SSH from <SOURCE>"
+tailscale_ufw_rules: []

@@ -1,0 +1,57 @@
+---
+# Keys under argument_specs are role entry points (tasks/<name>.yml), so the
+# spec for tasks/main.yml must be called "main".
+# Descriptions live in defaults/main.yml (@var annotations, ansible-doctor);
+# this file only carries what runtime validation needs.
+argument_specs:
+  main:
+    author: "xenion1987"
+    short_description: "Install Tailscale and log the node in to a tailnet"
+    options:
+      tailscale_release_track:
+        type: str
+        choices: [stable, unstable]
+      tailscale_package_state:
+        type: str
+        choices: [present, latest]
+      tailscale_port:
+        type: int
+      tailscale_daemon_flags:
+        type: str
+      tailscale_up:
+        type: bool
+      tailscale_login_server:
+        type: str
+      tailscale_authkey:
+        type: str
+        no_log: true
+      tailscale_hostname:
+        type: str
+      tailscale_advertise_tags:
+        type: list
+        elements: str
+      tailscale_accept_dns:
+        type: bool
+      tailscale_accept_routes:
+        type: bool
+      tailscale_ssh:
+        type: bool
+      tailscale_shields_up:
+        type: bool
+      tailscale_advertise_routes:
+        type: list
+        elements: str
+      tailscale_advertise_exit_node:
+        type: bool
+      tailscale_up_extra_args:
+        type: list
+        elements: str
+      tailscale_up_timeout:
+        type: str
+      tailscale_force_reauth:
+        type: bool
+      tailscale_ufw_allow_port:
+        type: bool
+      tailscale_ufw_rules:
+        type: list
+        elements: dict
